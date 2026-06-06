@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Склад — товары</title>
+  <meta name="description" content="Фотографируй товар, записывай голосом — карточка готова" />
+  <meta name="theme-color" content="#ffffff" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Склад" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #ffffff;
+      --bg2: #f5f5f3;
+      --bg3: #eeede8;
+      --text: #1a1a18;
+      --text2: #6b6b68;
+      --text3: #9e9e9a;
+      --border: rgba(0,0,0,0.12);
+      --border2: rgba(0,0,0,0.22);
+      --radius: 10px;
+      --radius-lg: 14px;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1c1c1a;
+        --bg2: #252523;
+        --bg3: #2e2e2b;
+        --text: #f0efea;
+        --text2: #9e9e9a;
+        --text3: #6b6b68;
+        --border: rgba(255,255,255,0.1);
+        --border2: rgba(255,255,255,0.2);
+      }
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg3); color: var(--text); min-height: 100vh; }
+
+    #app { max-width: 480px; margin: 0 auto; background: var(--bg); min-height: 100vh; }
+
+    /* HEADER */
+    #header { padding: 1rem 1rem 0.75rem; border-bottom: 0.5px solid var(--border); display: flex; align-items: center; gap: 10px; background: var(--bg); position: sticky; top: 0; z-index: 10; }
+    #header svg { width: 22px; height: 22px; flex-shrink: 0; }
+    #header h1 { font-size: 17px; font-weight: 600; color: var(--text); }
+    #header p { font-size: 12px; color: var(--text2); margin-top: 1px; }
+    #install-btn { margin-left: auto; font-size: 12px; background: var(--bg2); border: 0.5px solid var(--border); padding: 6px 12px; border-radius: 20px; cursor: pointer; color: var(--text2); display: none; white-space: nowrap; }
+
+    /* CAPTURE */
+    #capture-section { padding: 1rem 1rem 0; }
+    #preview-box {
+      width: 100%; height: 200px;
+      background: var(--bg2); border-radius: var(--radius-lg);
+      border: 0.5px solid var(--border);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      overflow: hidden; position: relative; cursor: pointer; transition: border-color 0.15s;
+    }
+    #preview-box:active { border-color: var(--border2); }
+    #preview-img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius-lg); display: none; }
+    .placeholder { text-align: center; pointer-events: none; }
+    .placeholder svg { width: 40px; height: 40px; color: var(--text3); display: block; margin: 0 auto 10px; }
+    .placeholder span { font-size: 14px; color: var(--text2); }
+    #camera-input { display: none; }
+
+    /* FORM */
+    #form-section { padding: 0.75rem 1rem 0; display: flex; flex-direction: column; gap: 10px; }
+    .field-row { display: flex; flex-direction: column; gap: 5px; }
+    .field-label { font-size: 11px; font-weight: 600; color: var(--text2); text-transform: uppercase; letter-spacing: 0.06em; }
+    .field-row input {
+      height: 44px; border-radius: var(--radius); border: 0.5px solid var(--border2);
+      padding: 0 12px; font-size: 16px; background: var(--bg); color: var(--text); width: 100%;
+      -webkit-appearance: none; appearance: none;
+    }
+    .field-row input:focus { outline: none; border-color: #378ADD; box-shadow: 0 0 0 3px rgba(55,138,221,0.15); }
+    .input-with-btn { display: flex; gap: 8px; align-items: center; }
+    .input-with-btn input { flex: 1; }
+
+    #mic-btn {
+      width: 44px; height: 44px; border-radius: var(--radius); flex-shrink: 0;
+      border: 0.5px solid var(--border2); background: var(--bg);
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    #mic-btn svg { width: 20px; height: 20px; color: var(--text2); }
+    #mic-btn.recording { background: #FCEBEB; border-color: #E24B4A; }
+    #mic-btn.recording svg { color: #E24B4A; }
+
+    #speech-status { font-size: 13px; color: var(--text2); min-height: 18px; padding: 0 2px; }
+    #speech-status.error { color: #E24B4A; }
+    #speech-status.ok { color: #3B6D11; }
+
+    /* ADD BUTTON */
+    #add-btn {
+      margin: 1rem 1rem 0;
+      height: 50px; width: calc(100% - 2rem);
+      border-radius: var(--radius-lg);
+      border: none; background: #1a1a18;
+      font-size: 16px; font-weight: 600; cursor: pointer;
+      color: #ffffff; display: flex; align-items: center; justify-content: center; gap: 8px;
+      transition: opacity 0.15s;
+    }
+    @media (prefers-color-scheme: dark) {
+      #add-btn { background: #f0efea; color: #1a1a18; }
+    }
+    #add-btn:active { opacity: 0.8; transform: scale(0.99); }
+    #add-btn svg { width: 20px; height: 20px; }
+
+    /* LIST */
+    hr { border: none; border-top: 0.5px solid var(--border); margin: 1.25rem 0 0; }
+    #list-header { padding: 0.75rem 1rem 0.5rem; display: flex; align-items: center; justify-content: space-between; }
+    #list-header span { font-size: 14px; font-weight: 500; color: var(--text); }
+    #count-badge { font-size: 12px; background: var(--bg2); border: 0.5px solid var(--border); border-radius: 20px; padding: 3px 10px; color: var(--text2); }
+
+    /* FILTER */
+    #filter-row { padding: 0 1rem 0.5rem; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+    #filter-row::-webkit-scrollbar { display: none; }
+    .filter-chip {
+      flex-shrink: 0; font-size: 12px; padding: 5px 12px; border-radius: 20px;
+      border: 0.5px solid var(--border); background: var(--bg2); color: var(--text2);
+      cursor: pointer; white-space: nowrap; transition: background 0.1s;
+    }
+    .filter-chip.active { background: var(--text); color: var(--bg); border-color: var(--text); }
+
+    #products-list { padding: 0 1rem 2rem; display: flex; flex-direction: column; gap: 10px; }
+
+    /* CARD */
+    .product-card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+    .card-img { width: 100%; height: 150px; object-fit: cover; display: block; }
+    .no-photo { width: 100%; height: 70px; background: var(--bg2); display: flex; align-items: center; justify-content: center; }
+    .no-photo svg { width: 28px; height: 28px; color: var(--text3); }
+    .card-body { padding: 10px 12px 12px; }
+    .card-name { font-size: 15px; font-weight: 600; color: var(--text); margin-bottom: 7px; }
+    .card-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+    .tag {
+      font-size: 12px; padding: 3px 9px; border-radius: 20px;
+      border: 0.5px solid var(--border); color: var(--text2); background: var(--bg2);
+      display: flex; align-items: center; gap: 4px;
+    }
+    .tag svg { width: 12px; height: 12px; }
+    .tag.warn { background: #FAEEDA; border-color: #FAC775; color: #633806; }
+    .tag.danger { background: #FCEBEB; border-color: #F7C1C1; color: #A32D2D; }
+    .tag.ok { background: #EAF3DE; border-color: #C0DD97; color: #3B6D11; }
+    .card-footer { display: flex; align-items: center; justify-content: space-between; border-top: 0.5px solid var(--border); padding-top: 8px; }
+    .card-date { font-size: 11px; color: var(--text3); }
+    .delete-btn { background: none; border: none; cursor: pointer; color: var(--text3); padding: 4px 6px; border-radius: 6px; display: flex; }
+    .delete-btn:active { color: #E24B4A; }
+    .delete-btn svg { width: 16px; height: 16px; }
+
+    #empty-state { text-align: center; padding: 2.5rem 1rem; color: var(--text3); }
+    #empty-state svg { width: 36px; height: 36px; display: block; margin: 0 auto 10px; }
+    #empty-state p { font-size: 14px; }
+
+    /* PWA banner */
+    #pwa-banner {
+      display: none; position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+      max-width: 480px; width: 100%; background: var(--bg); border-top: 0.5px solid var(--border);
+      padding: 1rem; z-index: 100;
+    }
+    #pwa-banner p { font-size: 13px; color: var(--text2); margin-bottom: 10px; text-align: center; }
+    #pwa-banner .banner-btns { display: flex; gap: 8px; }
+    #pwa-banner button { flex: 1; height: 40px; border-radius: var(--radius); border: 0.5px solid var(--border2); background: var(--bg); color: var(--text); font-size: 14px; cursor: pointer; }
+    #pwa-banner .install-now { background: var(--text); color: var(--bg); border-color: transparent; font-weight: 600; }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div id="header">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+    <div>
+      <h1>Склад — товары</h1>
+      <p>Фото + голос → карточка</p>
+    </div>
+    <button id="install-btn" onclick="installPWA()">⬇ Установить</button>
+  </div>
+
+  <div id="capture-section">
+    <div id="preview-box" onclick="document.getElementById('camera-input').click()" role="button" tabindex="0" aria-label="Сфотографировать товар">
+      <img id="preview-img" alt="Фото товара" />
+      <div class="placeholder" id="placeholder">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+        <span>Нажми, чтобы сфотографировать</span>
+      </div>
+    </div>
+    <input type="file" accept="image/*" capture="environment" id="camera-input" />
+  </div>
+
+  <div id="form-section">
+    <div class="field-row">
+      <div class="field-label">Название</div>
+      <div class="input-with-btn">
+        <input type="text" id="field-name" placeholder="Например: Молоко 3.2%" autocomplete="off" />
+        <button id="mic-btn" onclick="toggleVoice()" aria-label="Голосовой ввод">
+          <svg id="mic-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+      </div>
+    </div>
+    <div id="speech-status"></div>
+
+    <div class="field-row">
+      <div class="field-label">Вес / объём</div>
+      <input type="text" id="field-weight" placeholder="Например: 1 кг, 500 мл" autocomplete="off" />
+    </div>
+
+    <div class="field-row">
+      <div class="field-label">Срок годности</div>
+      <input type="date" id="field-expiry" />
+    </div>
+  </div>
+
+  <button id="add-btn" onclick="addProduct()">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+    Добавить товар
+  </button>
+
+  <hr />
+  <div id="list-header">
+    <span>Список товаров</span>
+    <span id="count-badge">0 шт.</span>
+  </div>
+  <div id="filter-row">
+    <div class="filter-chip active" data-filter="all" onclick="setFilter('all',this)">Все</div>
+    <div class="filter-chip" data-filter="expiring" onclick="setFilter('expiring',this)">Скоро истекает</div>
+    <div class="filter-chip" data-filter="expired" onclick="setFilter('expired',this)">Просрочено</div>
+  </div>
+  <div id="products-list"></div>
+</div>
+
+<div id="pwa-banner">
+  <p>Установи на главный экран — будет работать как приложение</p>
+  <div class="banner-btns">
+    <button onclick="hideBanner()">Не сейчас</button>
+    <button class="install-now" onclick="installPWA()">Установить</button>
+  </div>
+</div>
+
+<script>
+let products = [];
+let currentPhoto = null;
+let recognition = null;
+let activeFilter = 'all';
+let deferredPrompt = null;
+
+// Load from localStorage
+try { products = JSON.parse(localStorage.getItem('wh_products') || '[]'); } catch(e) { products = []; }
+
+// Camera
+const cameraInput = document.getElementById('camera-input');
+cameraInput.addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    currentPhoto = ev.target.result;
+    document.getElementById('preview-img').src = currentPhoto;
+    document.getElementById('preview-img').style.display = 'block';
+    document.getElementById('placeholder').style.display = 'none';
+  };
+  reader.readAsDataURL(file);
+});
+
+// Voice
+function toggleVoice() {
+  if (recognition) { recognition.stop(); return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    showStatus('Голосовой ввод не поддерживается. Используй Chrome на Android.', 'error');
+    return;
+  }
+  recognition = new SR();
+  recognition.lang = 'ru-RU';
+  recognition.interimResults = true;
+  recognition.continuous = false;
+
+  const btn = document.getElementById('mic-btn');
+  btn.classList.add('recording');
+  showStatus('🔴 Говорите...', '');
+
+  recognition.onresult = (e) => {
+    let final = '', interim = '';
+    for (let i = e.resultIndex; i < e.results.length; i++) {
+      const t = e.results[i][0].transcript;
+      if (e.results[i].isFinal) final += t; else interim += t;
+    }
+    const text = (final || interim).trim();
+    if (text) parseVoice(text);
+  };
+  recognition.onend = () => {
+    btn.classList.remove('recording');
+    recognition = null;
+  };
+  recognition.onerror = (e) => {
+    showStatus('Ошибка микрофона: ' + e.error, 'error');
+    btn.classList.remove('recording');
+    recognition = null;
+  };
+  recognition.start();
+}
+
+function parseVoice(text) {
+  showStatus('✓ ' + text, 'ok');
+  let clean = text;
+
+  const weightMatch = text.match(/(\d+[\.,]?\d*)\s*(кг|г\b|мл|л\b|литр[а-я]*|грамм[а-я]*|килограмм[а-я]*)/i);
+  if (weightMatch) {
+    document.getElementById('field-weight').value = weightMatch[1].replace(',','.') + ' ' + weightMatch[2];
+    clean = clean.replace(weightMatch[0], '');
+  }
+
+  const dateMatch = text.match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{2,4})/);
+  if (dateMatch) {
+    const y = dateMatch[3].length === 2 ? '20' + dateMatch[3] : dateMatch[3];
+    document.getElementById('field-expiry').value = y + '-' + dateMatch[2].padStart(2,'0') + '-' + dateMatch[1].padStart(2,'0');
+    clean = clean.replace(dateMatch[0], '');
+  } else {
+    const months = ['январ','феврал','март','апрел','май','маи','июн','июл','август','сентябр','октябр','ноябр','декабр'];
+    months.forEach((m, i) => {
+      const re = new RegExp('(\\d{1,2})\\s+' + m, 'i');
+      const found = clean.match(re);
+      if (found) {
+        const now = new Date(); let yr = now.getFullYear();
+        if (i < now.getMonth()) yr++;
+        document.getElementById('field-expiry').value = yr + '-' + String(i+1).padStart(2,'0') + '-' + found[1].padStart(2,'0');
+        clean = clean.replace(found[0], '');
+      }
+    });
+  }
+
+  clean = clean.replace(/срок\s*(годности)?|вес|масса|объём|объем/gi,'').replace(/\s+/g,' ').trim();
+  if (clean) document.getElementById('field-name').value = clean;
+}
+
+function showStatus(msg, cls) {
+  const el = document.getElementById('speech-status');
+  el.textContent = msg;
+  el.className = cls || '';
+}
+
+// Add product
+function addProduct() {
+  const name = document.getElementById('field-name').value.trim();
+  if (!name) { document.getElementById('field-name').focus(); return; }
+  products.unshift({
+    id: Date.now(),
+    name,
+    weight: document.getElementById('field-weight').value.trim(),
+    expiry: document.getElementById('field-expiry').value,
+    photo: currentPhoto,
+    addedAt: new Date().toISOString()
+  });
+  save(); renderList(); resetForm();
+}
+
+function deleteProduct(id) {
+  if (!confirm('Удалить товар?')) return;
+  products = products.filter(p => p.id !== id);
+  save(); renderList();
+}
+
+function resetForm() {
+  ['field-name','field-weight'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('field-expiry').value = '';
+  currentPhoto = null;
+  document.getElementById('preview-img').style.display = 'none';
+  document.getElementById('preview-img').src = '';
+  document.getElementById('placeholder').style.display = 'flex';
+  document.getElementById('camera-input').value = '';
+  showStatus('','');
+}
+
+function save() {
+  try { localStorage.setItem('wh_products', JSON.stringify(products)); } catch(e) {}
+}
+
+// Filter
+function setFilter(f, el) {
+  activeFilter = f;
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  renderList();
+}
+
+function expiryInfo(expiry) {
+  if (!expiry) return null;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const exp = new Date(expiry);
+  const diff = Math.round((exp - today) / 86400000);
+  const fmt = exp.toLocaleDateString('ru-RU', {day:'2-digit',month:'2-digit',year:'numeric'});
+  return { diff, fmt };
+}
+
+function expiryTag(expiry) {
+  const info = expiryInfo(expiry);
+  if (!info) return '';
+  const {diff, fmt} = info;
+  const cal = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>`;
+  if (diff < 0) return `<span class="tag danger">${cal}Просрочен</span>`;
+  if (diff <= 3) return `<span class="tag warn">${cal}${fmt} (${diff} дн.)</span>`;
+  if (diff <= 14) return `<span class="tag">${cal}${fmt}</span>`;
+  return `<span class="tag ok">${cal}${fmt}</span>`;
+}
+
+function renderList() {
+  const list = document.getElementById('products-list');
+  const badge = document.getElementById('count-badge');
+  badge.textContent = products.length + ' шт.';
+
+  let filtered = products;
+  if (activeFilter === 'expiring') filtered = products.filter(p => { const i = expiryInfo(p.expiry); return i && i.diff >= 0 && i.diff <= 7; });
+  if (activeFilter === 'expired') filtered = products.filter(p => { const i = expiryInfo(p.expiry); return i && i.diff < 0; });
+
+  if (filtered.length === 0) {
+    list.innerHTML = `<div id="empty-state"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg><p>${products.length === 0 ? 'Товары ещё не добавлены' : 'Ничего не найдено'}</p></div>`;
+    return;
+  }
+
+  list.innerHTML = filtered.map(p => {
+    const added = new Date(p.addedAt).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit',year:'numeric'});
+    const imgBlock = p.photo
+      ? `<img class="card-img" src="${p.photo}" alt="${p.name}" loading="lazy" />`
+      : `<div class="no-photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg></div>`;
+    const weightTag = p.weight ? `<span class="tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="3"/><path d="M6.5 8h11l1 13H5.5z"/></svg>${p.weight}</span>` : '';
+    return `<div class="product-card">
+      ${imgBlock}
+      <div class="card-body">
+        <div class="card-name">${p.name}</div>
+        <div class="card-tags">${weightTag}${expiryTag(p.expiry)}</div>
+        <div class="card-footer">
+          <span class="card-date">Добавлен ${added}</span>
+          <button class="delete-btn" onclick="deleteProduct(${p.id})" aria-label="Удалить товар">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// PWA Install
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('install-btn').style.display = 'block';
+  const banner = document.getElementById('pwa-banner');
+  if (!localStorage.getItem('pwa_banner_dismissed')) {
+    setTimeout(() => banner.style.display = 'block', 2000);
+  }
+});
+
+function installPWA() {
+  if (!deferredPrompt) { alert('Чтобы установить: в браузере нажми «Поделиться» → «На экран Домой» (Safari) или три точки → «Установить приложение» (Chrome)'); return; }
+  deferredPrompt.prompt();
+  deferredPrompt.userChoice.then(() => { deferredPrompt = null; hideBanner(); });
+}
+function hideBanner() {
+  document.getElementById('pwa-banner').style.display = 'none';
+  localStorage.setItem('pwa_banner_dismissed', '1');
+}
+
+// Service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+
+renderList();
+</script>
+</body>
+</html>
